@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three Serial Chess (Connect Three)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      touch-action: manipulation;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    /* Tactile Molded Plastic Disc Styles */
+    .disc {
+      border-radius: 9999px;
+      position: relative;
+      transition: transform 0.15s ease;
+    }
+
+    .disc-red {
+      background: radial-gradient(circle at 32% 28%, #ff6b6b 0%, #ef4444 45%, #b91c1c 100%);
+      box-shadow:
+        inset 0 3px 5px rgba(255, 255, 255, 0.45),
+        inset 0 -4px 6px rgba(127, 29, 29, 0.65),
+        0 3px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .disc-red::after {
+      content: '';
+      position: absolute;
+      inset: 17%;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      box-shadow: inset 0 2px 4px rgba(127, 29, 29, 0.4);
+    }
+
+    .disc-yellow {
+      background: radial-gradient(circle at 32% 28%, #fef08a 0%, #facc15 48%, #ca8a04 100%);
+      box-shadow:
+        inset 0 3px 5px rgba(255, 255, 255, 0.65),
+        inset 0 -4px 6px rgba(133, 77, 14, 0.55),
+        0 3px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .disc-yellow::after {
+      content: '';
+      position: absolute;
+      inset: 17%;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      box-shadow: inset 0 2px 4px rgba(133, 77, 14, 0.35);
+    }
+
+    /* Winning Disc Pulse Highlight */
+    @keyframes winPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.9), 0 0 18px 6px rgba(250, 204, 21, 0.85);
+      }
+      50% {
+        transform: scale(1.08);
+        box-shadow: 0 0 0 6px rgba(255, 255, 255, 1), 0 0 26px 10px rgba(250, 204, 21, 1);
+      }
+    }
+
+    .disc-win {
+      animation: winPulse 1.1s infinite ease-in-out;
+      z-index: 20;
+    }
+
+    /* Gravity Drop Bounce Animation */
+    @keyframes dropDisc {
+      0% {
+        transform: translateY(var(--drop-start, -260px));
+        opacity: 0.85;
+      }
+      72% {
+        transform: translateY(0px);
+        opacity: 1;
+      }
+      86% {
+        transform: translateY(-10px);
+      }
+      100% {
+        transform: translateY(0px);
+      }
+    }
+
+    .animate-drop {
+      animation: dropDisc var(--drop-duration, 0.36s) cubic-bezier(0.35, 0, 0.65, 1) forwards;
+    }
+
+    /* Bottom Tray Release Animation */
+    @keyframes releaseDown {
+      0% {
+        transform: translateY(0);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(340px);
+        opacity: 0;
+      }
+    }
+
+    .animate-release {
+      animation: releaseDown 0.42s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+    }
+
+    /* Board Cutout Hole Styling */
+    .slot-hole {
+      background: radial-gradient(circle at 50% 58%, #f1f5f9 0%, #cbd5e1 78%, #94a3b8 100%);
+      box-shadow:
+        inset 0 4px 8px rgba(15, 23, 42, 0.55),
+        0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    /* Hover Ghost Disc Floating Animation */
+    @keyframes floatHover {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .hover-ghost {
+      animation: floatHover 1.2s infinite ease-in-out;
+    }
+
+    /* Quiz Shake Animation */
+    @keyframes shakeWrong {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .animate-shake {
+      animation: shakeWrong 0.35s ease-in-out;
+    }
+
+    /* Tactile Arcade Buttons */
+    .btn-tactile {
+      transition: all 0.12s ease;
+      box-shadow: 0 4px 0 rgba(15, 23, 42, 0.25);
+    }
+
+    .btn-tactile:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-sky-100 via-blue-50 to-indigo-100 min-h-screen flex flex-col justify-between text-slate-800 select-none overflow-x-hidden">
+
+  <!-- Top Arcade Banner Header -->
+  <header class="w-full bg-white/90 backdrop-blur-md border-b border-blue-200/80 shadow-xs sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand Title Badge -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex -space-x-1.5">
+          <span class="w-5 h-5 rounded-full disc disc-red inline-block"></span>
+          <span class="w-5 h-5 rounded-full disc disc-yellow inline-block"></span>
+        </div>
+        <h1 class="font-display text-lg sm:text-2xl font-bold tracking-tight text-blue-800">
+          THREE SERIAL <span class="text-red-500">CHESS</span>
+        </h1>
+      </div>
+
+      <!-- Mode & Difficulty Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200">
+          <button id="modeAiBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-blue-700 shadow-sm cursor-pointer">
+            vs AI
+          </button>
+          <button id="modePvpBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+            2 Players
+          </button>
+        </div>
+
+        <div id="difficultyContainer" class="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200">
+          <button data-diff="easy" type="button" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+            Easy
+          </button>
+          <button data-diff="medium" type="button" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition bg-white text-blue-700 shadow-sm cursor-pointer">
+            Med
+          </button>
+          <button data-diff="hard" type="button" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+            Hard
+          </button>
+        </div>
+      </div>
+
+      <!-- Wrong Answer Rule Toggle -->
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs font-semibold text-slate-500 hidden sm:inline">Wrong Answer:</span>
+        <button id="penaltyToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition cursor-pointer" title="Switch behavior when answering a question incorrectly">
+          Lose Turn
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Game Area -->
+  <main class="flex-1 flex flex-col items-center justify-center px-3 py-4 sm:py-6 max-w-2xl w-full mx-auto">
+
+    <!-- Scoreboard & Current Turn Indicator -->
+    <div class="w-full grid grid-cols-3 gap-2 sm:gap-4 mb-4 items-center">
+      <!-- Player 1 (Red) Card -->
+      <div id="p1Card" class="bg-white rounded-2xl p-2.5 sm:p-3.5 shadow-sm border-2 border-red-500 ring-2 ring-red-200 flex items-center justify-between transition-all">
+        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <span class="w-6 h-6 sm:w-8 sm:h-8 rounded-full disc disc-red shrink-0"></span>
+          <div class="truncate">
+            <div id="p1Label" class="text-xs sm:text-sm font-bold text-slate-800 truncate">You</div>
+            <div class="text-[11px] font-semibold text-red-600">Red Discs</div>
+          </div>
+        </div>
+        <span id="p1Score" class="font-display text-xl sm:text-2xl font-bold text-slate-800 ml-1">0</span>
+      </div>
+
+      <!-- Center Turn Status Pill -->
+      <div class="bg-white rounded-2xl p-2.5 sm:p-3 shadow-sm border border-slate-200 text-center flex flex-col items-center justify-center">
+        <div class="flex items-center gap-1.5 mb-0.5">
+          <span id="turnDot" class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+          <span id="statusSub" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Current Turn</span>
+        </div>
+        <div id="statusMain" class="font-display text-sm sm:text-base font-bold text-slate-800 leading-tight">Your Turn</div>
+      </div>
+
+      <!-- Player 2 / AI (Yellow) Card -->
+      <div id="p2Card" class="bg-white rounded-2xl p-2.5 sm:p-3.5 shadow-sm border-2 border-transparent opacity-75 flex items-center justify-between transition-all">
+        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <span class="w-6 h-6 sm:w-8 sm:h-8 rounded-full disc disc-yellow shrink-0"></span>
+          <div class="truncate">
+            <div id="p2Label" class="text-xs sm:text-sm font-bold text-slate-800 truncate">AI (Med)</div>
+            <div class="text-[11px] font-semibold text-amber-600">Yellow Discs</div>
+          </div>
+        </div>
+        <span id="p2Score" class="font-display text-xl sm:text-2xl font-bold text-slate-800 ml-1">0</span>
+      </div>
+    </div>
+
+    <!-- Hover Preview Row (5 Columns) -->
+    <div class="w-full max-w-[420px] px-3 sm:px-4 mb-1">
+      <div class="grid grid-cols-5 gap-2 sm:gap-3">
+        <div class="hover-slot aspect-square flex items-center justify-center"></div>
+        <div class="hover-slot aspect-square flex items-center justify-center"></div>
+        <div class="hover-slot aspect-square flex items-center justify-center"></div>
+        <div class="hover-slot aspect-square flex items-center justify-center"></div>
+        <div class="hover-slot aspect-square flex items-center justify-center"></div>
+      </div>
+    </div>
+
+    <!-- Classic Blue Vertical Board Frame (5x4) -->
+    <div class="w-full max-w-[420px] flex flex-col items-center">
+      <div class="w-full bg-gradient-to-b from-blue-600 via-blue-700 to-blue-800 p-3 sm:p-4 rounded-t-3xl rounded-b-xl shadow-2xl border-4 border-blue-900 relative overflow-hidden">
+        <!-- Subtle Plastic Frame Highlight -->
+        <div class="absolute inset-x-0 top-0 h-1.5 bg-blue-400/40 pointer-events-none"></div>
+        <!-- 5x4 Slots Grid -->
+        <div id="boardGrid" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+      </div>
+
+      <!-- Molded Base Tray -->
+      <div class="w-[106%] h-6 sm:h-7 bg-gradient-to-b from-blue-800 to-blue-950 rounded-2xl shadow-lg border-t-2 border-blue-500/40 flex items-center justify-center gap-3 -mt-1 z-10">
+        <span class="w-10 h-1.5 rounded-full bg-blue-950/80"></span>
+        <span class="text-[10px] font-display font-bold tracking-widest uppercase text-blue-200/80">Three Serial Chess</span>
+        <span class="w-10 h-1.5 rounded-full bg-blue-950/80"></span>
+      </div>
+    </div>
+
+    <!-- Bottom Action Controls -->
+    <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mt-5">
+      <button id="newGameBtn" type="button" class="btn-tactile px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+        Release &amp; New Round
+      </button>
+
+      <button id="resetScoresBtn" type="button" class="btn-tactile px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs sm:text-sm cursor-pointer">
+        Reset Scores
+      </button>
+
+      <button id="rulesBtn" type="button" class="btn-tactile px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs sm:text-sm cursor-pointer">
+        How to Play
+      </button>
+
+      <button id="soundToggleBtn" type="button" aria-label="Toggle Sound" class="btn-tactile p-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer" title="Toggle Sound Effects">
+        <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+    </div>
+  </main>
+
+  <!-- Custom Modal for Rules, Quiz Questions & Game Over Celebration -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4 transition-opacity">
+    <div id="modalCard" class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 transform transition-all scale-95 max-h-[92vh] overflow-y-auto">
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * THREE SERIAL CHESS (CONNECT THREE) - CULTURAL QUIZ EDITION
+     * Complete self-contained game engine with Web Audio sound synthesis,
+     * pre-move SVG picture quizzes (Flags, Festivals, Wishes),
+     * gravity drop physics, board-release reset animation, and Minimax AI.
+     */
+
+    // --- CONSTANTS & CONFIGURATION ---
+    const ROWS = 4;
+    const COLS = 5;
+    const CONNECT_N = 3;
+    const EMPTY = 0;
+    const PLAYER_RED = 1;    // Human Player 1
+    const PLAYER_YELLOW = 2; // Player 2 or AI
+
+    // --- QUIZ QUESTION BANK WITH CUSTOM SVG ILLUSTRATIONS ---
+    const QUIZ_BANK = [
+      // 1. FLAGS ("Look at this flag, what country is this?")
+      {
+        id: 'flag-thailand',
+        category: 'Flag',
+        question: 'Look at this flag, what country is this?',
+        options: ['Thailand', 'Vietnam', 'Indonesia'],
+        answer: 'Thailand',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-slate-200 mx-auto">
+            <rect width="180" height="20" y="0" fill="#A51931"/>
+            <rect width="180" height="20" y="20" fill="#F4F5F8"/>
+            <rect width="180" height="40" y="40" fill="#2D2A4A"/>
+            <rect width="180" height="20" y="80" fill="#F4F5F8"/>
+            <rect width="180" height="20" y="100" fill="#A51931"/>
+          </svg>
+        `
+      },
+      {
+        id: 'flag-vietnam',
+        category: 'Flag',
+        question: 'Look at this flag, what country is this?',
+        options: ['Thailand', 'Vietnam', 'Indonesia'],
+        answer: 'Vietnam',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-slate-200 mx-auto">
+            <rect width="180" height="120" fill="#DA251D"/>
+            <polygon points="90,26 98.5,52 126,52 103.8,68 112.2,94 90,78 67.8,94 76.2,68 54,52 81.5,52" fill="#FFFF00"/>
+          </svg>
+        `
+      },
+      {
+        id: 'flag-indonesia',
+        category: 'Flag',
+        question: 'Look at this flag, what country is this?',
+        options: ['Thailand', 'Vietnam', 'Indonesia'],
+        answer: 'Indonesia',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-slate-200 mx-auto">
+            <rect width="180" height="60" y="0" fill="#CE1126"/>
+            <rect width="180" height="60" y="60" fill="#FFFFFF"/>
+          </svg>
+        `
+      },
+
+      // 2. FESTIVALS ("What festival is this?")
+      {
+        id: 'festival-thailand',
+        category: 'Festival',
+        question: 'What festival is this?',
+        options: ['Thailand Festival', 'Vietnam Festival', 'Indonesia Festival'],
+        answer: 'Thailand Festival',
+        svg: `
+          <img
+            src="https://static.vecteezy.com/system/resources/previews/004/903/118/non_2x/cartoon-character-of-boy-and-girl-holding-water-gun-in-songkran-festival-thailand-vector.jpg"
+            alt="Songkran Festival"
+            onerror="this.onerror=null;this.src='https://placehold.co/320x200/e0f2fe/1d4ed8?text=Songkran+Festival';"
+            class="w-60 h-40 object-cover rounded-xl shadow-md border border-blue-200 mx-auto bg-white"
+          />
+        `
+      },
+      {
+        id: 'festival-vietnam',
+        category: 'Festival',
+        question: 'What festival is this?',
+        options: ['Thailand Festival', 'Vietnam Festival', 'Indonesia Festival'],
+        answer: 'Vietnam Festival',
+        svg: `
+          <img
+            src="https://img.magnific.com/free-vector/hand-drawn-tet-illustration_23-2149238050.jpg?semt=ais_hybrid&w=740&q=80"
+            alt="Tet Nguyen Dan"
+            onerror="this.onerror=null;this.src='https://placehold.co/320x200/fee2e2/b91c1c?text=Tet+Nguyen+Dan';"
+            class="w-60 h-40 object-cover rounded-xl shadow-md border border-red-200 mx-auto bg-white"
+          />
+        `
+      },
+      {
+        id: 'festival-indonesia',
+        category: 'Festival',
+        question: 'What festival is this?',
+        options: ['Thailand Festival', 'Vietnam Festival', 'Indonesia Festival'],
+        answer: 'Indonesia Festival',
+        svg: `
+          <img
+            src="https://cdn.pixabay.com/photo/2024/02/13/15/12/ai-generated-8571158_1280.png"
+            alt="Eid al-Fitr"
+            onerror="this.onerror=null;this.src='https://placehold.co/320x200/fef3c7/b45309?text=Eid+al-Fitr';"
+            class="w-60 h-40 object-cover rounded-xl shadow-md border border-amber-200 mx-auto bg-white"
+          />
+        `
+      },
+
+      // 3. WISHES ("Look at the picture and name the wish.")
+      {
+        id: 'wish-good-luck',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'good luck',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-emerald-200 mx-auto bg-gradient-to-br from-emerald-50 to-green-100">
+            <path d="M90,64 Q92,92 78,106" fill="none" stroke="#15803D" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M90,60 C72,42 54,54 68,68 C54,82 72,94 90,74" fill="#22C55E" stroke="#15803D" stroke-width="2"/>
+            <path d="M90,60 C108,42 126,54 112,68 C126,82 108,94 90,74" fill="#16A34A" stroke="#15803D" stroke-width="2"/>
+            <path d="M90,60 C72,42 84,22 90,38 C96,22 108,42 90,60" fill="#4ADE80" stroke="#15803D" stroke-width="2"/>
+            <path d="M90,66 C74,82 84,100 90,86 C96,100 106,82 90,66" fill="#22C55E" stroke="#15803D" stroke-width="2"/>
+            <polygon points="44,28 47,35 54,38 47,41 44,48 41,41 34,38 41,35" fill="#FACC15"/>
+            <polygon points="136,24 138,30 144,32 138,34 136,40 134,34 128,32 134,30" fill="#FACC15"/>
+            <circle cx="132" cy="84" r="3" fill="#FBBF24"/>
+          </svg>
+        `
+      },
+      {
+        id: 'wish-good-health',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'good health',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-rose-200 mx-auto bg-gradient-to-br from-rose-50 to-teal-50">
+            <path d="M90,98 C90,98 44,68 44,42 C44,27 56,18 69,18 C79,18 86,24 90,31 C94,24 101,18 111,18 C124,18 136,27 136,42 C136,68 90,98 90,98 Z" fill="#EF4444" stroke="#B91C1C" stroke-width="2"/>
+            <polyline points="56,52 74,52 81,38 89,66 97,44 103,52 124,52" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M126,76 Q146,64 150,82 Q132,92 126,76 Z" fill="#22C55E" stroke="#15803D" stroke-width="1.8"/>
+          </svg>
+        `
+      },
+      {
+        id: 'wish-peace',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'peace',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-sky-200 mx-auto bg-gradient-to-b from-sky-200 to-sky-50">
+            <path d="M54,68 Q72,44 96,52 Q112,30 132,26 Q122,48 114,56 Q134,58 142,66 Q120,74 104,72 Q90,88 64,84 L44,92 L54,76 Z" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M84,54 Q96,32 114,26 Q104,46 96,56" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.5"/>
+            <circle cx="126" cy="58" r="2" fill="#1E293B"/>
+            <path d="M134,64 Q150,70 162,64" fill="none" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>
+            <ellipse cx="145" cy="62" rx="4.5" ry="2.5" transform="rotate(-25 145 62)" fill="#22C55E"/>
+            <ellipse cx="155" cy="69" rx="4.5" ry="2.5" transform="rotate(20 155 69)" fill="#22C55E"/>
+          </svg>
+        `
+      },
+      {
+        id: 'wish-safety',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'safety',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-blue-200 mx-auto bg-gradient-to-br from-blue-50 to-indigo-100">
+            <path d="M90,16 L132,32 L132,62 C132,86 112,100 90,108 C68,100 48,86 48,62 L48,32 Z" fill="#2563EB" stroke="#1E3A8A" stroke-width="3"/>
+            <path d="M90,23 L125,37 L125,62 C125,81 108,94 90,101 C72,94 55,81 55,62 L55,37 Z" fill="#3B82F6"/>
+            <polyline points="72,62 85,75 110,48" fill="none" stroke="#FACC15" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        `
+      },
+      {
+        id: 'wish-happiness',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'happiness',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-amber-200 mx-auto bg-gradient-to-br from-amber-50 to-yellow-100">
+            <g stroke="#F59E0B" stroke-width="4" stroke-linecap="round">
+              <line x1="90" y1="10" x2="90" y2="22"/>
+              <line x1="90" y1="98" x2="90" y2="110"/>
+              <line x1="40" y1="60" x2="52" y2="60"/>
+              <line x1="128" y1="60" x2="140" y2="60"/>
+              <line x1="55" y1="25" x2="63" y2="33"/>
+              <line x1="117" y1="87" x2="125" y2="95"/>
+              <line x1="125" y1="25" x2="117" y2="33"/>
+              <line x1="63" y1="87" x2="55" y2="95"/>
+            </g>
+            <circle cx="90" cy="60" r="30" fill="#FACC15" stroke="#EA580C" stroke-width="2.5"/>
+            <path d="M76,54 Q80,48 84,54" fill="none" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+            <path d="M96,54 Q100,48 104,54" fill="none" stroke="#78350F" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="72" cy="62" r="4" fill="#FB7185" opacity="0.6"/>
+            <circle cx="108" cy="62" r="4" fill="#FB7185" opacity="0.6"/>
+            <path d="M75,65 Q90,82 105,65 Z" fill="#EA580C"/>
+          </svg>
+        `
+      },
+      {
+        id: 'wish-wealth',
+        category: 'Wish',
+        question: 'Look at the picture and name the wish.',
+        options: ['good luck', 'good health', 'peace', 'safety', 'happiness', 'wealth'],
+        answer: 'wealth',
+        svg: `
+          <svg viewBox="0 0 180 120" class="w-44 h-28 rounded-xl shadow-md border border-yellow-300 mx-auto bg-gradient-to-br from-amber-100 to-yellow-200">
+            <polygon points="56,64 124,64 114,46 66,46" fill="#FBBF24" stroke="#B45309" stroke-width="2"/>
+            <ellipse cx="90" cy="46" rx="24" ry="7" fill="#FEF08A" stroke="#B45309" stroke-width="1.8"/>
+            <rect x="44" y="64" width="92" height="42" rx="6" fill="#92400E" stroke="#451A03" stroke-width="2.5"/>
+            <rect x="44" y="64" width="92" height="10" fill="#F59E0B" stroke="#451A03" stroke-width="2"/>
+            <rect x="82" y="60" width="16" height="20" rx="3" fill="#FDE047" stroke="#92400E" stroke-width="2"/>
+            <circle cx="90" cy="70" r="2.5" fill="#451A03"/>
+            <circle cx="32" cy="96" r="10" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
+            <text x="32" y="100" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400E">$</text>
+            <circle cx="148" cy="96" r="10" fill="#FACC15" stroke="#B45309" stroke-width="2"/>
+            <text x="148" y="100" text-anchor="middle" font-size="11" font-weight="bold" fill="#92400E">$</text>
+          </svg>
+        `
+      }
+    ];
+
+    // --- GAME STATE ---
+    let board = [];
+    let currentPlayer = PLAYER_RED;
+    let gameActive = true;
+    let isAnimating = false;
+    let gameMode = 'ai';
+    let aiDifficulty = 'medium';
+    let wrongAnswerPenalty = 'lose_turn';
+    let scores = { [PLAYER_RED]: 0, [PLAYER_YELLOW]: 0 };
+    let hoveredCol = 2;
+    let soundEnabled = true;
+    let winningCells = [];
+    let questionDeck = [];
+    let pendingColumn = null;
+    let activeQuestion = null;
+
+    // --- DOM ELEMENTS ---
+    const boardGrid = document.getElementById('boardGrid');
+    const hoverSlots = document.querySelectorAll('.hover-slot');
+    const p1Card = document.getElementById('p1Card');
+    const p2Card = document.getElementById('p2Card');
+    const p1Label = document.getElementById('p1Label');
+    const p2Label = document.getElementById('p2Label');
+    const p1ScoreEl = document.getElementById('p1Score');
+    const p2ScoreEl = document.getElementById('p2Score');
+    const statusSub = document.getElementById('statusSub');
+    const statusMain = document.getElementById('statusMain');
+    const turnDot = document.getElementById('turnDot');
+    const modeAiBtn = document.getElementById('modeAiBtn');
+    const modePvpBtn = document.getElementById('modePvpBtn');
+    const difficultyContainer = document.getElementById('difficultyContainer');
+    const diffBtns = document.querySelectorAll('.diff-btn');
+    const penaltyToggleBtn = document.getElementById('penaltyToggleBtn');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const resetScoresBtn = document.getElementById('resetScoresBtn');
+    const soundToggleBtn = document.getElementById('soundToggleBtn');
+    const soundOnIcon = document.getElementById('soundOnIcon');
+    const soundOffIcon = document.getElementById('soundOffIcon');
+    const rulesBtn = document.getElementById('rulesBtn');
+    const modalOverlay = document.getElementById('modalOverlay');
+    const modalCard = document.getElementById('modalCard');
+    const modalContent = document.getElementById('modalContent');
+
+    // --- WEB AUDIO SYNTHESIZER ---
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) {
+          audioCtx = new AudioContext();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+
+      if (type === 'drop') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.11);
+      } else if (type === 'correct') {
+        [587.33, 880].forEach((freq, idx) => {
+          const offset = idx * 0.08;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.2, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.22);
+        });
+      } else if (type === 'wrong') {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(175, now);
+        osc.frequency.linearRampToValueAtTime(135, now + 0.24);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'release') {
+        for (let i = 0; i < 6; i++) {
+          const offset = i * 0.045;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320 - i * 25, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.08);
+          gain.gain.setValueAtTime(0.15, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.09);
+        }
+      } else if (type === 'win') {
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const offset = idx * 0.09;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.22, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.35);
+        });
+      } else if (type === 'draw') {
+        [440, 392].forEach((freq, idx) => {
+          const offset = idx * 0.15;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + offset);
+          gain.gain.setValueAtTime(0.18, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.25);
+        });
+      }
+    }
+
+    // --- QUESTION DECK SHUFFLING ---
+    function getNextQuestion() {
+      if (questionDeck.length === 0) {
+        questionDeck = [...QUIZ_BANK];
+        for (let i = questionDeck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [questionDeck[i], questionDeck[j]] = [questionDeck[j], questionDeck[i]];
+        }
+      }
+      return questionDeck.pop();
+    }
+
+    // --- INITIALIZATION & BOARD RENDERING ---
+    function initBoardState() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(EMPTY));
+      currentPlayer = PLAYER_RED;
+      gameActive = true;
+      isAnimating = false;
+      winningCells = [];
+      pendingColumn = null;
+      activeQuestion = null;
+    }
+
+    function buildBoardDOM() {
+      if (!boardGrid) return;
+      boardGrid.innerHTML = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.setAttribute('aria-label', `Row ${r + 1}, Column ${c + 1}`);
+          cell.className = 'slot-hole aspect-square rounded-full flex items-center justify-center cursor-pointer focus:outline-none';
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+
+          cell.addEventListener('mouseenter', () => {
+            if (gameActive && !isAnimating && pendingColumn === null) {
+              hoveredCol = c;
+              renderHoverPreview();
+            }
+          });
+
+          cell.addEventListener('click', () => {
+            handleColumnSelect(c);
+          });
+
+          boardGrid.appendChild(cell);
+        }
+      }
+      renderHoverPreview();
+      updateTurnUI();
+    }
+
+    function renderHoverPreview() {
+      hoverSlots.forEach((slot, idx) => {
+        slot.innerHTML = '';
+        if (!gameActive || isAnimating || pendingColumn !== null) return;
+        if (gameMode === 'ai' && currentPlayer === PLAYER_YELLOW) return;
+
+        if (idx === hoveredCol && getAvailableRow(board, idx) !== -1) {
+          const ghost = document.createElement('div');
+          const colorClass = currentPlayer === PLAYER_RED ? 'disc-red' : 'disc-yellow';
+          ghost.className = `w-[84%] h-[84%] disc ${colorClass} hover-ghost opacity-90`;
+          slot.appendChild(ghost);
+        }
+      });
+    }
+
+    function updateTurnUI() {
+      if (gameMode === 'ai') {
+        p1Label.textContent = 'You';
+        const diffMap = { easy: 'Easy', medium: 'Med', hard: 'Hard' };
+        p2Label.textContent = `AI (${diffMap[aiDifficulty]})`;
+      } else {
+        p1Label.textContent = 'Player 1';
+        p2Label.textContent = 'Player 2';
+      }
+
+      if (!gameActive) {
+        p1Card.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
+        p2Card.classList.remove('border-amber-400', 'ring-2', 'ring-amber-200');
+        return;
+      }
+
+      if (currentPlayer === PLAYER_RED) {
+        p1Card.classList.add('border-red-500', 'ring-2', 'ring-red-200');
+        p1Card.classList.remove('border-transparent', 'opacity-75');
+        p2Card.classList.add('border-transparent', 'opacity-75');
+        p2Card.classList.remove('border-amber-400', 'ring-2', 'ring-amber-200');
+
+        turnDot.className = 'w-3 h-3 rounded-full bg-red-500 inline-block';
+        statusSub.textContent = 'Current Turn';
+        statusMain.textContent = gameMode === 'ai' ? 'Your Turn' : "Red's Turn";
+      } else {
+        p2Card.classList.add('border-amber-400', 'ring-2', 'ring-amber-200');
+        p2Card.classList.remove('border-transparent', 'opacity-75');
+        p1Card.classList.add('border-transparent', 'opacity-75');
+        p1Card.classList.remove('border-red-500', 'ring-2', 'ring-red-200');
+
+        turnDot.className = 'w-3 h-3 rounded-full bg-amber-400 inline-block';
+        statusSub.textContent = gameMode === 'ai' ? 'Thinking...' : 'Current Turn';
+        statusMain.textContent = gameMode === 'ai' ? 'AI Turn' : "Yellow's Turn";
+      }
+    }
+
+    // --- CORE GAMEPLAY & PRE-MOVE QUIZ FLOW ---
+    function getAvailableRow(grid, col) {
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (grid[r][col] === EMPTY) return r;
+      }
+      return -1;
+    }
+
+    function handleColumnSelect(col) {
+      if (!gameActive || isAnimating || pendingColumn !== null) return;
+      if (gameMode === 'ai' && currentPlayer === PLAYER_YELLOW) return;
+      if (getAvailableRow(board, col) === -1) return;
+
+      hoveredCol = col;
+      pendingColumn = col;
+      renderHoverPreview();
+
+      activeQuestion = getNextQuestion();
+      showQuizModal(activeQuestion, col);
+    }
+
+    function showQuizModal(q, col) {
+      const isRed = currentPlayer === PLAYER_RED;
+      const playerText = gameMode === 'ai'
+        ? 'Your Move'
+        : (isRed ? "Red's Move" : "Yellow's Move");
+
+      const gridLayoutClass = q.options.length > 3
+        ? 'grid grid-cols-2 gap-2.5'
+        : 'flex flex-col gap-2.5';
+
+      const optionsHTML = q.options.map((opt) => `
+        <button
+          type="button"
+          data-option="${opt}"
+          onclick="submitQuizAnswer(this)"
+          class="quiz-option-btn w-full py-3 px-4 rounded-2xl bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 text-slate-800 font-bold text-sm sm:text-base capitalize transition flex items-center justify-center text-center cursor-pointer shadow-2xs"
+        >
+          ${opt}
+        </button>
+      `).join('');
+
+      openModal(`
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full disc ${isRed ? 'disc-red' : 'disc-yellow'} inline-block"></span>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                ${playerText} &bull; Column ${col + 1}
+              </span>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">
+              ${q.category} Quiz
+            </span>
+          </div>
+
+          <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800 text-center mb-3 leading-snug">
+            ${q.question}
+          </h2>
+
+          <div class="my-3 flex flex-col items-center justify-center">
+            ${q.svg}
+          </div>
+
+          <div id="quizOptionsContainer" class="${gridLayoutClass} mt-4">
+            ${optionsHTML}
+          </div>
+
+          <div id="quizFeedback" class="mt-3 text-center text-sm font-bold hidden rounded-xl py-2 px-3"></div>
+        </div>
+      `);
+    }
+
+    function submitQuizAnswer(btnEl) {
+      if (!activeQuestion || pendingColumn === null) return;
+
+      const selected = btnEl.dataset.option;
+      const isCorrect = selected === activeQuestion.answer;
+      const allBtns = document.querySelectorAll('.quiz-option-btn');
+      const feedbackEl = document.getElementById('quizFeedback');
+
+      if (isCorrect) {
+        allBtns.forEach(b => {
+          b.disabled = true;
+          b.classList.remove('hover:bg-blue-50', 'hover:border-blue-400');
+        });
+
+        btnEl.className = 'quiz-option-btn w-full py-3 px-4 rounded-2xl bg-emerald-500 border-2 border-emerald-600 text-white font-bold text-sm sm:text-base capitalize flex items-center justify-center text-center shadow-md';
+        feedbackEl.className = 'mt-3 text-center text-sm font-bold rounded-xl py-2 px-3 bg-emerald-50 text-emerald-700 border border-emerald-200';
+        feedbackEl.textContent = 'Correct! Dropping your disc...';
+        feedbackEl.classList.remove('hidden');
+
+        playSound('correct');
+
+        const colToDrop = pendingColumn;
+        setTimeout(() => {
+          pendingColumn = null;
+          activeQuestion = null;
+          closeModal();
+          dropDiscInColumn(colToDrop);
+        }, 650);
+      } else {
+        playSound('wrong');
+        modalCard.classList.add('animate-shake');
+        setTimeout(() => modalCard.classList.remove('animate-shake'), 360);
+
+        if (wrongAnswerPenalty === 'retry') {
+          btnEl.disabled = true;
+          btnEl.className = 'quiz-option-btn w-full py-3 px-4 rounded-2xl bg-rose-100 border-2 border-rose-300 text-rose-500 line-through font-bold text-sm sm:text-base capitalize flex items-center justify-center text-center opacity-70';
+          feedbackEl.className = 'mt-3 text-center text-sm font-bold rounded-xl py-2 px-3 bg-rose-50 text-rose-700 border border-rose-200';
+          feedbackEl.textContent = 'Not quite! Try another choice to drop your disc.';
+          feedbackEl.classList.remove('hidden');
+        } else {
+          allBtns.forEach(b => {
+            b.disabled = true;
+            b.classList.remove('hover:bg-blue-50', 'hover:border-blue-400');
+            if (b.dataset.option === activeQuestion.answer) {
+              b.className = 'quiz-option-btn w-full py-3 px-4 rounded-2xl bg-emerald-500 border-2 border-emerald-600 text-white font-bold text-sm sm:text-base capitalize flex items-center justify-center text-center shadow-sm';
+            }
+          });
+
+          btnEl.className = 'quiz-option-btn w-full py-3 px-4 rounded-2xl bg-rose-500 border-2 border-rose-600 text-white font-bold text-sm sm:text-base capitalize flex items-center justify-center text-center shadow-sm';
+          feedbackEl.className = 'mt-3 text-center text-sm font-bold rounded-xl py-2 px-3 bg-rose-50 text-rose-700 border border-rose-200';
+          feedbackEl.textContent = `Oops! The answer is "${activeQuestion.answer}". Turn passed!`;
+          feedbackEl.classList.remove('hidden');
+
+          setTimeout(() => {
+            pendingColumn = null;
+            activeQuestion = null;
+            closeModal();
+            passTurnAfterWrongAnswer();
+          }, 1350);
+        }
+      }
+    }
+
+    function passTurnAfterWrongAnswer() {
+      if (!gameActive) return;
+      currentPlayer = currentPlayer === PLAYER_RED ? PLAYER_YELLOW : PLAYER_RED;
+      updateTurnUI();
+      renderHoverPreview();
+
+      if (gameActive && gameMode === 'ai' && currentPlayer === PLAYER_YELLOW) {
+        setTimeout(makeAIMove, 450);
+      }
+    }
+
+    function dropDiscInColumn(col) {
+      const targetRow = getAvailableRow(board, col);
+      if (targetRow === -1) return;
+
+      isAnimating = true;
+      board[targetRow][col] = currentPlayer;
+      renderHoverPreview();
+
+      const cellIndex = targetRow * COLS + col;
+      const cellEl = boardGrid.children[cellIndex];
+
+      const discEl = document.createElement('div');
+      const colorClass = currentPlayer === PLAYER_RED ? 'disc-red' : 'disc-yellow';
+      discEl.className = `w-[88%] h-[88%] disc ${colorClass} animate-drop pointer-events-none`;
+
+      const dropDistance = (targetRow + 1.3) * (cellEl.offsetHeight + 8);
+      const dropDuration = Math.min(0.46, 0.22 + targetRow * 0.055);
+      discEl.style.setProperty('--drop-start', `-${dropDistance}px`);
+      discEl.style.setProperty('--drop-duration', `${dropDuration}s`);
+
+      cellEl.appendChild(discEl);
+
+      setTimeout(() => {
+        playSound('drop');
+      }, dropDuration * 700);
+
+      setTimeout(() => {
+        discEl.classList.remove('animate-drop');
+        isAnimating = false;
+
+        const winLine = checkWin(board, currentPlayer);
+        if (winLine) {
+          handleWin(currentPlayer, winLine);
+          return;
+        }
+
+        if (checkDraw(board)) {
+          handleDraw();
+          return;
+        }
+
+        currentPlayer = currentPlayer === PLAYER_RED ? PLAYER_YELLOW : PLAYER_RED;
+        updateTurnUI();
+        renderHoverPreview();
+
+        if (gameActive && gameMode === 'ai' && currentPlayer === PLAYER_YELLOW) {
+          setTimeout(makeAIMove, 360);
+        }
+      }, dropDuration * 1000 + 30);
+    }
+
+    function handleWin(winner, winLine) {
+      gameActive = false;
+      winningCells = winLine;
+      scores[winner]++;
+      p1ScoreEl.textContent = scores[PLAYER_RED];
+      p2ScoreEl.textContent = scores[PLAYER_YELLOW];
+
+      winLine.forEach(([r, c]) => {
+        const cellEl = boardGrid.children[r * COLS + c];
+        const discEl = cellEl.querySelector('.disc');
+        if (discEl) discEl.classList.add('disc-win');
+      });
+
+      const isRed = winner === PLAYER_RED;
+      const winnerTitle = gameMode === 'ai'
+        ? (isRed ? 'You Win!' : 'AI Wins!')
+        : (isRed ? 'Red Wins!' : 'Yellow Wins!');
+
+      statusSub.textContent = 'Game Over';
+      statusMain.textContent = winnerTitle;
+      updateTurnUI();
+      renderHoverPreview();
+      playSound('win');
+
+      setTimeout(() => {
+        openModal(`
+          <div class="text-center">
+            <div class="w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center ${isRed ? 'disc-red' : 'disc-yellow'} disc shadow-lg">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="currentColor">
+                <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.007 5.404.433c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.433 2.082-5.006z" clip-rule="evenodd" />
+              </svg>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-800 mb-1">${winnerTitle}</h2>
+            <p class="text-slate-500 text-sm mb-5">Three in a row! Release the tray to play another round.</p>
+            <div class="flex gap-3 justify-center">
+              <button type="button" onclick="closeModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer">
+                View Board
+              </button>
+              <button type="button" onclick="closeModal(); triggerNewRoundWithRelease();" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-md transition cursor-pointer">
+                Play Again
+              </button>
+            </div>
+          </div>
+        `);
+      }, 650);
+    }
+
+    function handleDraw() {
+      gameActive = false;
+      statusSub.textContent = 'Game Over';
+      statusMain.textContent = "It's a Draw!";
+      updateTurnUI();
+      renderHoverPreview();
+      playSound('draw');
+
+      setTimeout(() => {
+        openModal(`
+          <div class="text-center">
+            <div class="w-16 h-16 rounded-full mx-auto mb-3 bg-slate-100 flex items-center justify-center text-slate-500">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h2 class="font-display text-2xl font-bold text-slate-800 mb-1">Board Full — Draw!</h2>
+            <p class="text-slate-500 text-sm mb-5">Neither player connected three in a row.</p>
+            <div class="flex gap-3 justify-center">
+              <button type="button" onclick="closeModal()" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer">
+                View Board
+              </button>
+              <button type="button" onclick="closeModal(); triggerNewRoundWithRelease();" class="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-md transition cursor-pointer">
+                Play Again
+              </button>
+            </div>
+          </div>
+        `);
+      }, 450);
+    }
+
+    // --- WIN DETECTION (3 IN A ROW) ---
+    function checkWin(grid, player) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          if (grid[r][c] === player && grid[r][c + 1] === player && grid[r][c + 2] === player) {
+            return [[r, c], [r, c + 1], [r, c + 2]];
+          }
+        }
+      }
+      for (let r = 0; r <= ROWS - CONNECT_N; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (grid[r][c] === player && grid[r + 1][c] === player && grid[r + 2][c] === player) {
+            return [[r, c], [r + 1, c], [r + 2, c]];
+          }
+        }
+      }
+      for (let r = 0; r <= ROWS - CONNECT_N; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          if (grid[r][c] === player && grid[r + 1][c + 1] === player && grid[r + 2][c + 2] === player) {
+            return [[r, c], [r + 1, c + 1], [r + 2, c + 2]];
+          }
+        }
+      }
+      for (let r = CONNECT_N - 1; r < ROWS; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          if (grid[r][c] === player && grid[r - 1][c + 1] === player && grid[r - 2][c + 2] === player) {
+            return [[r, c], [r - 1, c + 1], [r - 2, c + 2]];
+          }
+        }
+      }
+      return null;
+    }
+
+    function checkDraw(grid) {
+      for (let c = 0; c < COLS; c++) {
+        if (grid[0][c] === EMPTY) return false;
+      }
+      return true;
+    }
+
+    // --- MINIMAX AI ENGINE ---
+    function makeAIMove() {
+      if (!gameActive || currentPlayer !== PLAYER_YELLOW) return;
+
+      const validCols = [];
+      for (let c = 0; c < COLS; c++) {
+        if (getAvailableRow(board, c) !== -1) validCols.push(c);
+      }
+      if (validCols.length === 0) return;
+
+      let chosenCol = validCols[0];
+
+      if (aiDifficulty === 'easy') {
+        chosenCol = validCols[Math.floor(Math.random() * validCols.length)];
+      } else {
+        const depth = aiDifficulty === 'medium' ? 3 : 6;
+        const result = minimax(board, depth, -Infinity, Infinity, true);
+        chosenCol = result.col !== null ? result.col : validCols[0];
+      }
+
+      hoveredCol = chosenCol;
+      dropDiscInColumn(chosenCol);
+    }
+
+    function minimax(grid, depth, alpha, beta, maximizingPlayer) {
+      const validCols = [];
+      for (let c = 0; c < COLS; c++) {
+        if (getAvailableRow(grid, c) !== -1) validCols.push(c);
+      }
+
+      const aiWon = checkWin(grid, PLAYER_YELLOW) !== null;
+      const humanWon = checkWin(grid, PLAYER_RED) !== null;
+      const isTerminal = aiWon || humanWon || validCols.length === 0;
+
+      if (depth === 0 || isTerminal) {
+        if (aiWon) return { score: 10000 + depth, col: null };
+        if (humanWon) return { score: -10000 - depth, col: null };
+        if (validCols.length === 0) return { score: 0, col: null };
+        return { score: evaluateBoard(grid), col: null };
+      }
+
+      validCols.sort((a, b) => Math.abs(2 - a) - Math.abs(2 - b));
+
+      if (maximizingPlayer) {
+        let value = -Infinity;
+        let bestCol = validCols[0];
+        for (const col of validCols) {
+          const row = getAvailableRow(grid, col);
+          grid[row][col] = PLAYER_YELLOW;
+          const newScore = minimax(grid, depth - 1, alpha, beta, false).score;
+          grid[row][col] = EMPTY;
+
+          if (newScore > value) {
+            value = newScore;
+            bestCol = col;
+          }
+          alpha = Math.max(alpha, value);
+          if (alpha >= beta) break;
+        }
+        return { score: value, col: bestCol };
+      } else {
+        let value = Infinity;
+        let bestCol = validCols[0];
+        for (const col of validCols) {
+          const row = getAvailableRow(grid, col);
+          grid[row][col] = PLAYER_RED;
+          const newScore = minimax(grid, depth - 1, alpha, beta, true).score;
+          grid[row][col] = EMPTY;
+
+          if (newScore < value) {
+            value = newScore;
+            bestCol = col;
+          }
+          beta = Math.min(beta, value);
+          if (alpha >= beta) break;
+        }
+        return { score: value, col: bestCol };
+      }
+    }
+
+    function evaluateBoard(grid) {
+      let score = 0;
+      for (let r = 0; r < ROWS; r++) {
+        if (grid[r][2] === PLAYER_YELLOW) score += 4;
+        else if (grid[r][2] === PLAYER_RED) score -= 4;
+      }
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          score += scoreWindow([grid[r][c], grid[r][c + 1], grid[r][c + 2]]);
+        }
+      }
+      for (let r = 0; r <= ROWS - CONNECT_N; r++) {
+        for (let c = 0; c < COLS; c++) {
+          score += scoreWindow([grid[r][c], grid[r + 1][c], grid[r + 2][c]]);
+        }
+      }
+      for (let r = 0; r <= ROWS - CONNECT_N; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          score += scoreWindow([grid[r][c], grid[r + 1][c + 1], grid[r + 2][c + 2]]);
+        }
+      }
+      for (let r = CONNECT_N - 1; r < ROWS; r++) {
+        for (let c = 0; c <= COLS - CONNECT_N; c++) {
+          score += scoreWindow([grid[r][c], grid[r - 1][c + 1], grid[r - 2][c + 2]]);
+        }
+      }
+      return score;
+    }
+
+    function scoreWindow(win) {
+      const aiCount = win.filter(x => x === PLAYER_YELLOW).length;
+      const humanCount = win.filter(x => x === PLAYER_RED).length;
+      const emptyCount = win.filter(x => x === EMPTY).length;
+
+      if (aiCount === 3) return 100;
+      if (aiCount === 2 && emptyCount === 1) return 8;
+      if (humanCount === 2 && emptyCount === 1) return -10;
+      return 0;
+    }
+
+    // --- TRAY RELEASE & MODAL CONTROLS ---
+    function triggerNewRoundWithRelease() {
+      if (isAnimating) return;
+      pendingColumn = null;
+      activeQuestion = null;
+      closeModal();
+
+      const discs = boardGrid.querySelectorAll('.disc');
+      if (discs.length > 0) {
+        isAnimating = true;
+        playSound('release');
+        discs.forEach(d => d.classList.add('animate-release'));
+        setTimeout(() => {
+          initBoardState();
+          buildBoardDOM();
+        }, 420);
+      } else {
+        initBoardState();
+        buildBoardDOM();
+      }
+    }
+
+    function openModal(html) {
+      modalContent.innerHTML = html;
+      modalOverlay.classList.remove('hidden');
+      modalOverlay.classList.add('flex');
+      requestAnimationFrame(() => {
+        modalCard.classList.remove('scale-95');
+        modalCard.classList.add('scale-100');
+      });
+    }
+
+    function closeModal() {
+      modalCard.classList.remove('scale-100');
+      modalCard.classList.add('scale-95');
+      modalOverlay.classList.add('hidden');
+      modalOverlay.classList.remove('flex');
+    }
+
+    function showRulesModal() {
+      openModal(`
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display text-2xl font-bold text-blue-800">How to Play</h2>
+            <button type="button" onclick="closeModal()" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <ul class="space-y-3 text-sm text-slate-600 mb-5">
+            <li class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0 text-xs mt-0.5">1</span>
+              <span><strong>Pick a Column:</strong> Tap any of the 5 columns where you want to drop your disc.</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center shrink-0 text-xs mt-0.5">2</span>
+              <span><strong>Answer the Picture Quiz:</strong> Before your disc drops, identify the <strong>Flag</strong>, <strong>Festival</strong>, or <strong>Wish</strong> shown in the picture!</span>
+            </li>
+            <li class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full bg-red-100 text-red-700 font-bold flex items-center justify-center shrink-0 text-xs mt-0.5">3</span>
+              <span><strong>Connect Three:</strong> Be the first player to align <strong>3 of your discs</strong> horizontally, vertically, or diagonally to win!</span>
+            </li>
+          </ul>
+          <button type="button" onclick="closeModal()" class="w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm transition cursor-pointer">
+            Got It!
+          </button>
+        </div>
+      `);
+    }
+
+    // --- EVENT LISTENERS FOR CONTROLS & KEYBOARD ---
+    if (modeAiBtn && modePvpBtn) {
+      modeAiBtn.addEventListener('click', () => {
+        if (gameMode === 'ai') return;
+        gameMode = 'ai';
+        modeAiBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-blue-700 shadow-sm cursor-pointer';
+        modePvpBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        if (difficultyContainer) difficultyContainer.classList.remove('hidden');
+        scores = { [PLAYER_RED]: 0, [PLAYER_YELLOW]: 0 };
+        p1ScoreEl.textContent = '0';
+        p2ScoreEl.textContent = '0';
+        triggerNewRoundWithRelease();
+      });
+
+      modePvpBtn.addEventListener('click', () => {
+        if (gameMode === 'pvp') return;
+        gameMode = 'pvp';
+        modePvpBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition bg-white text-blue-700 shadow-sm cursor-pointer';
+        modeAiBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        if (difficultyContainer) difficultyContainer.classList.add('hidden');
+        scores = { [PLAYER_RED]: 0, [PLAYER_YELLOW]: 0 };
+        p1ScoreEl.textContent = '0';
+        p2ScoreEl.textContent = '0';
+        triggerNewRoundWithRelease();
+      });
+    }
+
+    diffBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const selectedDiff = btn.dataset.diff;
+        if (aiDifficulty === selectedDiff) return;
+        aiDifficulty = selectedDiff;
+
+        diffBtns.forEach(b => {
+          b.className = 'diff-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        });
+        btn.className = 'diff-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition bg-white text-blue-700 shadow-sm cursor-pointer';
+
+        triggerNewRoundWithRelease();
+      });
+    });
+
+    if (penaltyToggleBtn) {
+      penaltyToggleBtn.addEventListener('click', () => {
+        if (wrongAnswerPenalty === 'lose_turn') {
+          wrongAnswerPenalty = 'retry';
+          penaltyToggleBtn.textContent = 'Retry Until Right';
+          penaltyToggleBtn.className = 'px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold transition cursor-pointer';
+        } else {
+          wrongAnswerPenalty = 'lose_turn';
+          penaltyToggleBtn.textContent = 'Lose Turn';
+          penaltyToggleBtn.className = 'px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition cursor-pointer';
+        }
+      });
+    }
+
+    if (newGameBtn) newGameBtn.addEventListener('click', triggerNewRoundWithRelease);
+
+    if (resetScoresBtn) {
+      resetScoresBtn.addEventListener('click', () => {
+        scores = { [PLAYER_RED]: 0, [PLAYER_YELLOW]: 0 };
+        p1ScoreEl.textContent = '0';
+        p2ScoreEl.textContent = '0';
+        triggerNewRoundWithRelease();
+      });
+    }
+
+    if (soundToggleBtn) {
+      soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        if (soundEnabled) {
+          if (soundOnIcon) soundOnIcon.classList.remove('hidden');
+          if (soundOffIcon) soundOffIcon.classList.add('hidden');
+          initAudio();
+        } else {
+          if (soundOnIcon) soundOnIcon.classList.add('hidden');
+          if (soundOffIcon) soundOffIcon.classList.remove('hidden');
+        }
+      });
+    }
+
+    if (rulesBtn) rulesBtn.addEventListener('click', showRulesModal);
+
+    if (modalOverlay) {
+      modalOverlay.addEventListener('click', (e) => {
+        if (e.target === modalOverlay && pendingColumn === null) closeModal();
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (!modalOverlay.classList.contains('hidden')) {
+        if (e.key === 'Escape' && pendingColumn === null) closeModal();
+        return;
+      }
+      if (!gameActive || isAnimating || pendingColumn !== null) return;
+      if (gameMode === 'ai' && currentPlayer === PLAYER_YELLOW) return;
+
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        e.preventDefault();
+        hoveredCol = (hoveredCol - 1 + COLS) % COLS;
+        renderHoverPreview();
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        hoveredCol = (hoveredCol + 1) % COLS;
+        renderHoverPreview();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleColumnSelect(hoveredCol);
+      } else if (e.key >= '1' && e.key <= '5') {
+        const col = parseInt(e.key, 10) - 1;
+        handleColumnSelect(col);
+      }
+    });
+
+    // --- BOOT GAME IMMEDIATELY ---
+    initBoardState();
+    buildBoardDOM();
+  </script>
+</body>
+</html>
